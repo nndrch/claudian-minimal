@@ -3,8 +3,9 @@
    Source: https://github.com/nndrch/claudian-minimal
 
    Most of this file is always on. Some parts depend on settings:
-   - Switches put a class on <body>: cm-hide-welcome, cm-chat-font
-     and cm-wrap-code. Their rules start with body:where(.cm-…).
+   - Switches put a class on <body>: cm-hide-welcome, cm-hide-nav,
+     cm-chat-font and cm-wrap-code. Their rules start with
+     body:where(.cm-…).
    - Values arrive as CSS variables on <body>: --cm-accent and
      --cm-accent-rgb (only for a custom accent), the text sizes,
      --cm-line-height, --cm-message-gap, --cm-chat-font-family,
@@ -37,6 +38,17 @@ body:where(.cm-hide-welcome) .claudian-welcome-greeting {
   display: none;
 }
 
+/* ── Message navigation buttons ──
+   Setting: Hide the message navigation buttons (off by default).
+   The floating column on the chat's right edge (scroll to top,
+   previous message, outline, next message, scroll to bottom).
+   Claudian shows it with .visible (opacity and visibility) and
+   never sets display, so display: none keeps it gone. Claudian
+   has no setting for it (v2.3.48).                              */
+body:where(.cm-hide-nav) .claudian-nav-sidebar {
+  display: none;
+}
+
 /* ── Accent ──
    Setting: Accent color. Claudian uses a fixed orange (#D97757).
    By redefining the brand tokens, buttons, borders, logo and
@@ -52,13 +64,16 @@ body .claudian-container {
 
 /* ── Text size ──
    Settings: Chat text size (14px) and Code text size (13px).
-   The body text inherits the container's base size.           */
+   The body text inherits the container's base size.
+   Every size here is multiplied by --claudian-font-scale, which
+   Claudian's own Chat font size setting sets on <body> (v2.3.43),
+   so that setting scales these too. Older Claudian: unset, 1.  */
 body .claudian-container {
-  font-size: var(--cm-chat-font-size, 14px);
+  font-size: calc(var(--cm-chat-font-size, 14px) * var(--claudian-font-scale, 1));
 }
 
 body .claudian-message-content {
-  font-size: var(--cm-chat-font-size, 14px);
+  font-size: calc(var(--cm-chat-font-size, 14px) * var(--claudian-font-scale, 1));
 }
 
 /* Inline code and code blocks. A px size, so code inside a block
@@ -66,7 +81,7 @@ body .claudian-message-content {
    its <code>).                                                 */
 body .claudian-message-content code,
 body .claudian-message-content pre {
-  font-size: var(--cm-code-font-size, 13px);
+  font-size: calc(var(--cm-code-font-size, 13px) * var(--claudian-font-scale, 1));
 }
 
 /* ── Line height and space between messages ──
@@ -175,16 +190,21 @@ body .claudian-thinking-label {
    Note (v2.3.6): the old footer time log ("* Crafted for 33s" →
    .claudian-baked-duration) was replaced by .claudian-response-throughput
    ("12.3 tok/s"); the old class no longer exists in Claudian but
-   stays here at no cost, in case it comes back.                  */
+   stays here at no cost, in case it comes back.
+   The throughput now sits in the message toolbar, where Claudian's
+   ".claudian-message-actions .claudian-response-throughput" (13px)
+   outranks "body .claudian-response-throughput": hence the longer
+   selector.                                                      */
 body .claudian-thinking,
 body .claudian-thinking-label,
 body .claudian-thinking-label-text,
 body .claudian-thinking-hint,
 body .claudian-thinking-current,
 body .claudian-baked-duration,
-body .claudian-response-throughput {
+body .claudian-response-throughput,
+body .claudian-message-actions .claudian-response-throughput {
   font-family: var(--font-monospace);
-  font-size: var(--cm-thinking-font-size, 12px);
+  font-size: calc(var(--cm-thinking-font-size, 12px) * var(--claudian-font-scale, 1));
   font-style: normal;
 }
 
@@ -505,6 +525,24 @@ body .cm-number-unit {
 /* Context gauge: clicking it compacts the conversation (main.js). */
 body .claudian-context-meter {
   cursor: pointer;
+}
+
+/* While a compact runs, and after it until the reply to your next
+   message reports usage, main.js marks the gauge .cm-gauge-off:
+   faded, no number and no click. The arc empties once the compact
+   has landed. Its tooltip says why. The fill rule outranks
+   Claudian's red .warning fill.                                  */
+body .claudian-context-meter.cm-gauge-off {
+  cursor: default;
+  opacity: 0.5;
+}
+
+body .claudian-context-meter.cm-gauge-off .claudian-meter-fill {
+  stroke: var(--text-faint);
+}
+
+body .claudian-context-meter.cm-gauge-off .claudian-context-meter-percent {
+  visibility: hidden;
 }
 
 /* Slash-command menu: the typed letters (Claudian 2.3.38+) follow the accent setting. */

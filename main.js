@@ -4,7 +4,7 @@
    styles.css carries the look, and most of it is always on.
    Settings → Claudian - Minimal has:
    - Toggles: tab names, opening the linked note when you switch tabs,
-     opening a Claudian tab when you open a note, hiding the welcome brand and greeting, wrapping long code lines, and
+     opening a Claudian tab when you open a note, hiding the welcome brand and greeting, hiding the message navigation buttons, wrapping long code lines, and
      the chat font. CSS switches are classes on
      <body> (cm-…).
    - Open by default: tool calls, thinking, "Worked for…" groups and
@@ -47,7 +47,8 @@
      have replies you haven't read, it asks first.
    - Compact from the context gauge: clicking the context usage gauge
      sends /compact in that tab, after a confirmation. Not while a reply
-     is running.
+     is running. The gauge shows as disabled while the compact runs, and
+     after it, empty, until the reply to your next message reports usage.
    - Task notifications: each one is opened once when it appears, so its
      text renders as Markdown (Claudian 2.3.33 only renders it on the
      first click). styles.css keeps it expanded.
@@ -79,6 +80,7 @@ const RAW_TEXT = 'cm-raw-text';
 const NOTIF_PATH = 'cm-notification-path';
 const HOLDS_NOTIF = 'cm-holds-notification';
 const FOLDER_REVEAL = 'cm-folder-reveal'; // a folder the plugin revealed: its flash uses the accent
+const GAUGE_OFF = 'cm-gauge-off'; // a context gauge shown as disabled, during and after a compact
 const FOLDER_REVEAL_MS = 3000; // longer than Obsidian's flash
 const ASSISTANT_CLASS = 'claudian-message-assistant';
 const POLL_MS = 1500;
@@ -88,6 +90,9 @@ const FOLLOW_VIEW_TYPES = new Set(['markdown', 'canvas']);
 const STARTUP_GRACE_MS = 4000; // before closing or catching up tabs after the plugin loads
 const TABS_SETTLED_MS = 3000; // the tab count must stay unchanged this long before catching up
 const PRUNE_GRACE_MS = 60000;
+const COMPACT_POLL_MS = 500;
+const COMPACT_START_MS = 5000; // a compact that hasn't started by then isn't waited for
+const COMPACT_WAIT_MS = 10 * 60 * 1000;
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
 const DEFAULTS = {
@@ -96,6 +101,7 @@ const DEFAULTS = {
   tabsFollowNotes: false,
   folderChats: true,
   hideWelcome: true,
+  hideNavButtons: false,
   openToolCalls: true,
   openThinking: true,
   openWorkGroups: true,
@@ -160,7 +166,7 @@ const NUMBERS = [
     key: 'chatFontSize',
     group: 'appearance',
     name: 'Chat text size',
-    desc: 'The messages and the rest of the chat panel.',
+    desc: "The messages and the rest of the chat panel. Claudian's own Chat font size setting scales this size and the two below.",
     min: 8,
     max: 32,
     decimals: 1,
@@ -309,6 +315,7 @@ const cssVars = (s) => {
 const bodyClasses = (s) => {
   return {
     'cm-hide-welcome': s.hideWelcome,
+    'cm-hide-nav': s.hideNavButtons,
     'cm-chat-font': s.chatFont !== 'interface',
     'cm-wrap-code': s.wrapCode,
   };
@@ -396,6 +403,11 @@ class ClaudianMinimalSettingTab extends PluginSettingTab {
         'Adds "Open in Claudian" to the right-click menu of folders and files. It switches to the chat tab linked to it; with none, its latest conversation reopens or a new tab starts, linked to it. A file also opens in the editor. With "Open the linked note when switching tabs" on, switching to a folder\'s tab reveals the folder in the file explorer. Folder tabs come first in the tab bar, A to Z.'
       ),
       toggle('hideWelcome', 'Hide the welcome brand and greeting', 'Hide the Claudian name and the greeting on the empty chat screen.'),
+      toggle(
+        'hideNavButtons',
+        'Hide the message navigation buttons',
+        "Hide the floating buttons on the chat's right edge: scroll to top, previous message, outline, next message and scroll to bottom. Scrolling by hand still works."
+      ),
       {
         type: 'group',
         heading: 'Open by default',
@@ -535,6 +547,7 @@ module.exports = class ClaudianMinimalPlugin extends obsidian.Plugin {
     this.tabBarViews = new Set(); // views whose tab bar shows with a single tab
     this.moveBars = new Map(); // tab bar → its own onTabMove, while wrapped
     this.dragViews = new WeakSet(); // views whose tab drags are checked
+    this.gauges = new Map(); // tab → 'compacting' | 'compacted', while its gauge shows disabled
     this.revealSeq = 0;
     this.syncing = 0; // > 0 while the plugin itself switches or creates a tab
     this.prevOpen = null; // note paths open in Obsidian at the last check
@@ -588,6 +601,7 @@ module.exports = class ClaudianMinimalPlugin extends obsidian.Plugin {
   }
 
   onunload() {
+    this.unloading = true;
     this.unhookTabMenu();
     if (this.observer) this.observer.disconnect();
     window.clearTimeout(this.tickTimer);
@@ -602,11 +616,12 @@ module.exports = class ClaudianMinimalPlugin extends obsidian.Plugin {
     this.unhookTabBar();
     this.unhookTabMoves();
     this.unfreezeAll();
+    for (const tab of [...this.gauges.keys()]) this.enableGauge(tab);
     const clear = {};
     for (const name of CSS_VARS) clear[name] = '';
     for (const doc of this.documents()) {
-      for (const el of doc.querySelectorAll(`.${RAW_TEXT}, .${NOTIF_PATH}, .${FOLDER_REVEAL}`)) {
-        el.classList.remove(RAW_TEXT, NOTIF_PATH, HOLDS_NOTIF, FOLDER_REVEAL);
+      for (const el of doc.querySelectorAll(`.${RAW_TEXT}, .${NOTIF_PATH}, .${FOLDER_REVEAL}, .${GAUGE_OFF}`)) {
+        el.classList.remove(RAW_TEXT, NOTIF_PATH, HOLDS_NOTIF, FOLDER_REVEAL, GAUGE_OFF);
       }
       for (const cls of BODY_CLASSES) doc.body.classList.remove(cls);
       this.setVars(doc.body, clear);
@@ -988,9 +1003,7 @@ module.exports = class ClaudianMinimalPlugin extends obsidian.Plugin {
       // A file opens next to the chat, so the two stay paired.
       if (file instanceof TFile) await this.openBeside(view, file);
       // Brings the chat forward and puts the cursor in the input.
-      const claudian = view.plugin;
-      if (claudian && typeof claudian.activateView === 'function') await claudian.activateView(view.leaf);
-      else await this.app.workspace.revealLeaf(view.leaf);
+      await this.app.workspace.revealLeaf(view.leaf);
       // Opening the file can make its leaf active after the chat took focus.
       const ws = this.app.workspace;
       if (ws.activeLeaf !== view.leaf) {
@@ -1013,19 +1026,34 @@ module.exports = class ClaudianMinimalPlugin extends obsidian.Plugin {
     await this.revealFile(view, file, ++this.revealSeq);
   }
 
-  // The first Claudian view, opened if there is none yet.
+  // The first Claudian view, opened if there is none yet. A chat view that
+  // hasn't loaded yet (Obsidian defers hidden tabs) counts as none.
   async claudianView() {
     let view = this.views()[0];
     if (view) return view;
-    const plugins = this.app.plugins;
-    const claudian = plugins && typeof plugins.getPlugin === 'function' ? plugins.getPlugin(CLAUDIAN_ID) : null;
-    if (!claudian || typeof claudian.activateView !== 'function') return null;
-    await claudian.activateView();
+    if (!(await this.openClaudian())) return null;
     const until = Date.now() + VIEW_WAIT_MS;
     while (!(view = this.views()[0]) && Date.now() < until) {
       await new Promise((r) => window.setTimeout(r, 100));
     }
     return view || null;
+  }
+
+  // Opens Claudian's chat view the way its ribbon button does, with
+  // plugin.views.activateView() (Claudian 2.3.42–2.3.48). Its "Toggle chat
+  // view" command is the fallback: with no chat view loaded, it opens one.
+  // Returns false when neither is there.
+  async openClaudian() {
+    const plugins = this.app.plugins;
+    const claudian = plugins && typeof plugins.getPlugin === 'function' ? plugins.getPlugin(CLAUDIAN_ID) : null;
+    if (!claudian) return false;
+    const views = claudian.views;
+    if (views && typeof views.activateView === 'function') {
+      await views.activateView();
+      return true;
+    }
+    const commands = this.app.commands;
+    return !!(commands && typeof commands.executeCommandById === 'function' && commands.executeCommandById(`${CLAUDIAN_ID}:open-view`));
   }
 
   // Expands the folder's parents and highlights it in the file explorer,
@@ -1073,6 +1101,8 @@ module.exports = class ClaudianMinimalPlugin extends obsidian.Plugin {
       const tab = tabs.find(owns) || (typeof tm.getActiveTab === 'function' ? tm.getActiveTab() : null);
       if (!tab) return;
       evt.preventDefault();
+      // A disabled gauge does nothing; its tooltip says why.
+      if (this.gauges.has(tab)) return;
       this.compactTab(view, tab);
     } catch (e) {
       this.warn('compact', e);
@@ -1109,13 +1139,122 @@ module.exports = class ClaudianMinimalPlugin extends obsidian.Plugin {
       new obsidian.Notice('Wait for the reply to finish, then compact.');
       return;
     }
+    const state = tab.state;
+    const from = state && Array.isArray(state.messages) ? state.messages.length : 0;
+    const convId = state ? state.currentConversationId : null;
     const typed = typeof inputEl.value === 'string' ? inputEl.value : '';
+    this.disableGauge(tab, 'compacting');
     inputEl.value = '/compact';
     try {
       await input.sendMessage();
+    } catch (e) {
+      this.enableGauge(tab);
+      throw e;
     } finally {
       if (typed && inputEl.value === '') inputEl.value = typed;
     }
+    await this.followCompact(tm, tab, from, convId);
+  }
+
+  // The gauge stays disabled while the compact runs. Claude reports no usage
+  // after a compact, so Claudian would keep the old reading: once the compact
+  // has landed, the gauge empties and stays disabled until the reply to your
+  // next message reports usage. A compact that fails or never starts gives
+  // the gauge back as it was.
+  async followCompact(tm, tab, from, convId) {
+    const state = tab.state;
+    const sleep = () => new Promise((r) => window.setTimeout(r, COMPACT_POLL_MS));
+    const alive = () =>
+      !this.unloading &&
+      this.gauges.has(tab) &&
+      !!state &&
+      state.currentConversationId === convId &&
+      (typeof tm.getTab !== 'function' || !!tm.getTab(tab.id));
+    const busy = () => (typeof tm.isTabWorking === 'function' && tm.isTabWorking(tab.id)) || !!state.isStreaming;
+    const holdsCompact = (m) => m && Array.isArray(m.contentBlocks) && m.contentBlocks.some((b) => b && b.type === 'context_compacted');
+    // Index right after the message that holds the compact, or -1 before it lands.
+    const landedAt = () => {
+      const msgs = Array.isArray(state.messages) ? state.messages : [];
+      for (let i = msgs.length - 1; i >= from; i--) if (holdsCompact(msgs[i])) return i + 1;
+      return -1;
+    };
+    try {
+      const started = Date.now();
+      let sawBusy = false;
+      let mark = -1;
+      while (alive()) {
+        mark = landedAt();
+        if (mark >= 0) break;
+        if (busy()) sawBusy = true;
+        else if (sawBusy || Date.now() - started > COMPACT_START_MS) return;
+        if (Date.now() - started > COMPACT_WAIT_MS) return;
+        this.disableGauge(tab, 'compacting'); // also after Claudian rebuilds the composer
+        await sleep();
+      }
+      if (mark < 0) return;
+      // Counting starts again with the first usage report after your next
+      // message. A report before it comes from the compact itself.
+      let empty = this.emptyGauge(state);
+      let prompted = false;
+      while (alive()) {
+        if (!prompted) prompted = state.messages.slice(mark).some((m) => m && m.role === 'user');
+        if (state.usage !== empty) {
+          if (prompted) break;
+          empty = this.emptyGauge(state);
+        }
+        this.disableGauge(tab, 'compacted');
+        await sleep();
+      }
+    } finally {
+      this.enableGauge(tab);
+    }
+  }
+
+  // Claudian's gauge element for a tab.
+  gaugeOf(tab) {
+    const meter = tab && tab.ui && tab.ui.contextUsageMeter;
+    if (meter && meter.container && meter.container.classList) return meter.container;
+    for (const el of Object.values((tab && tab.dom) || {})) {
+      if (!el || typeof el.querySelector !== 'function') continue;
+      const found = el.matches && el.matches('.claudian-context-meter') ? el : el.querySelector('.claudian-context-meter');
+      if (found) return found;
+    }
+    return null;
+  }
+
+  disableGauge(tab, phase) {
+    this.gauges.set(tab, phase);
+    const el = this.gaugeOf(tab);
+    if (!el) return;
+    el.classList.add(GAUGE_OFF);
+    el.setAttribute('aria-disabled', 'true');
+    const label = phase === 'compacting' ? 'Compacting…' : 'Compacted. The gauge counts again after your next message.';
+    if (el.getAttribute('aria-label') !== label) el.setAttribute('aria-label', label);
+  }
+
+  enableGauge(tab) {
+    if (!this.gauges.delete(tab)) return;
+    const el = this.gaugeOf(tab);
+    if (el) {
+      el.classList.remove(GAUGE_OFF);
+      el.removeAttribute('aria-disabled');
+    }
+    // Claudian redraws the gauge and its tooltip from the current usage.
+    if (tab.state && 'usage' in tab.state) tab.state.usage = tab.state.usage;
+  }
+
+  // An empty gauge. contextTokens stays above 0: at 0 Claudian hides it.
+  emptyGauge(state) {
+    const usage = state.usage;
+    if (!usage) return usage;
+    state.usage = Object.assign({}, usage, {
+      inputTokens: 0,
+      cacheCreationInputTokens: 0,
+      cacheReadInputTokens: 0,
+      contextTokens: 1,
+      percentage: 0,
+    });
+    return state.usage;
   }
 
   // ── Tab names ──────────────────────────────────────────────────
