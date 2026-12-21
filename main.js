@@ -3,21 +3,27 @@
 
    styles.css carries the look, and most of it is always on.
    Settings → Claudian - Minimal has:
-   - Toggles: tab names, opening the linked note when you switch tabs,
+   - Toggles: tab names, the Minimal tab style, opening the linked note when you switch tabs,
      opening a Claudian tab when you open a note, hiding the welcome brand and greeting, hiding the message navigation buttons, wrapping long code lines, and
      the chat font. CSS switches are classes on
      <body> (cm-…).
-   - Open by default: tool calls, thinking, "Worked for…" groups and
-     subagent sections open by themselves in the newest reply of each chat.
-   - Values: accent color, text sizes, line height, message spacing,
+   - Open by default: tool calls, thinking and "Worked for…" groups open
+     by themselves in the newest reply of each chat.
+   - Values: accent color, code and thinking text sizes, line height, message spacing,
      background strengths and height limits. They're set as CSS variables
      on <body> (--cm-…), which styles.css reads. Its fallbacks match the
      defaults below.
 
    Behaviour:
-   - Tab names: a tab shows its linked note's name instead of a number.
-     A manual rename ("Rename tab…") wins while the tab keeps that
-     conversation; a new conversation in the tab resets it.
+   - Tab names: a tab shows its linked note's name instead of the
+     conversation title, wherever Claudian shows titles (its "Show tab
+     titles by default" setting). A manual rename ("Rename tab…") wins
+     while the tab keeps that conversation; a new conversation in the tab
+     resets it.
+   - Minimal tab style (on by default): tab states (current, working,
+     needs you, done, failed) show as an accent-filled current tab and
+     colored dots, instead of Claudian's underline, arc and corner marks
+     (2.3.62+). Off: Claudian's marks; the underline takes the accent.
    - Open the note on tab switch (off by default): when you switch Claudian
      tabs, the tab's linked note is shown in the main area. A leaf that
      already shows the note is brought forward; otherwise the note opens in
@@ -35,7 +41,9 @@
      (not pinned ones, nor a note another Claudian tab still uses). The
      tab bar stays visible with a single tab, as Obsidian's does, and lists
      the tabs in the order of their notes in Obsidian (display only:
-     Claudian's own order is private).
+     Claudian's own order is private). A tab group's tabs stay together,
+     where its first tab lands; moving tabs into and out of groups works,
+     dragging doesn't.
    - Open in Claudian (on by default): right-click a folder or a file and
      choose "Open in Claudian". It switches to a tab linked to it, else
      reopens its latest conversation, else opens a new tab linked to it. A
@@ -97,6 +105,7 @@ const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
 const DEFAULTS = {
   tabNames: true,
+  classicTabs: true,
   openNoteOnTabSwitch: false,
   tabsFollowNotes: false,
   folderChats: true,
@@ -105,11 +114,9 @@ const DEFAULTS = {
   openToolCalls: true,
   openThinking: true,
   openWorkGroups: true,
-  openSubagents: true,
   accentMode: 'theme', // 'theme' | 'custom'
   accentColor: '#d97757', // used when accentMode is 'custom'; starts at Claudian's orange
   chatFont: 'interface', // a key of FONTS
-  chatFontSize: 14, // px
   codeFontSize: 13, // px
   thinkingFontSize: 12, // px
   lineHeight: 1.5,
@@ -120,7 +127,6 @@ const DEFAULTS = {
   maxToolOutput: 300, // px, 0 = no limit (Claudian's own limits)
   maxEditDiff: 300,
   maxThinking: 400,
-  maxSubagentResult: 220,
   maxToolImage: 320,
 };
 
@@ -144,12 +150,6 @@ const OPEN_TYPES = [
     desc: 'The steps of a finished reply, which Claudian folds away when the reply ends.',
     sel: '.claudian-work > .claudian-work-header[aria-expanded="false"]',
   },
-  {
-    key: 'openSubagents',
-    name: 'Subagent sections',
-    desc: "A subagent's prompt, tool list and result.",
-    sel: '.claudian-subagent-list > .claudian-subagent-header[aria-expanded="false"], .claudian-subagent-section > .claudian-subagent-section-header[aria-expanded="false"]',
-  },
 ];
 
 const SWEEP_SEL = [TABLE_SEL, NOTIF_SEL, `.${NOTIF_CLASS}`, ...OPEN_TYPES.map((t) => t.sel)].join(', ');
@@ -163,20 +163,10 @@ const FONTS = {
 // Number boxes. group: where they appear in the settings.
 const NUMBERS = [
   {
-    key: 'chatFontSize',
-    group: 'appearance',
-    name: 'Chat text size',
-    desc: "The messages and the rest of the chat panel. Claudian's own Chat font size setting scales this size and the two below.",
-    min: 8,
-    max: 32,
-    decimals: 1,
-    unit: 'px',
-  },
-  {
     key: 'codeFontSize',
     group: 'appearance',
     name: 'Code text size',
-    desc: 'Inline code and code blocks.',
+    desc: "Inline code and code blocks. Claudian's own Chat font size setting scales this size and the one below.",
     min: 8,
     max: 32,
     decimals: 1,
@@ -243,16 +233,6 @@ const NUMBERS = [
     unit: 'px',
   },
   {
-    key: 'maxSubagentResult',
-    group: 'heights',
-    name: 'Subagent result',
-    desc: "A subagent's final answer.",
-    min: 0,
-    max: 5000,
-    decimals: 0,
-    unit: 'px',
-  },
-  {
     key: 'maxToolImage',
     group: 'heights',
     name: 'Images in tool results',
@@ -293,7 +273,6 @@ const cssVars = (s) => {
   const px = (v) => `${v}px`;
   const limit = (v) => (v > 0 ? `${v}px` : 'none');
   return {
-    '--cm-chat-font-size': px(s.chatFontSize),
     '--cm-code-font-size': px(s.codeFontSize),
     '--cm-thinking-font-size': px(s.thinkingFontSize),
     '--cm-line-height': String(s.lineHeight),
@@ -304,7 +283,6 @@ const cssVars = (s) => {
     '--cm-max-tool-output': limit(s.maxToolOutput),
     '--cm-max-edit-diff': limit(s.maxEditDiff),
     '--cm-max-thinking': limit(s.maxThinking),
-    '--cm-max-subagent-result': limit(s.maxSubagentResult),
     '--cm-max-tool-image': limit(s.maxToolImage),
     // Empty removes the variable, so styles.css falls back to the theme accent.
     '--cm-accent': custom ? s.accentColor : '',
@@ -314,6 +292,7 @@ const cssVars = (s) => {
 
 const bodyClasses = (s) => {
   return {
+    'cm-classic-tabs': s.classicTabs,
     'cm-hide-welcome': s.hideWelcome,
     'cm-hide-nav': s.hideNavButtons,
     'cm-chat-font': s.chatFont !== 'interface',
@@ -385,7 +364,12 @@ class ClaudianMinimalSettingTab extends PluginSettingTab {
       toggle(
         'tabNames',
         'Name tabs after the linked note',
-        "Show the linked note's name on each chat tab instead of a number. A manual rename wins until the tab starts a new conversation."
+        "Show the linked note's name on each chat tab instead of the conversation title. Tabs show titles when Claudian's \"Show tab titles by default\" setting is on. A manual rename wins until the tab starts a new conversation."
+      ),
+      toggle(
+        'classicTabs',
+        'Minimal tab style',
+        "Show tab states the Minimal way: the current tab filled in the accent, and a colored dot on tabs that are working (dark), need you (orange), are done (green) or failed (red). Off: Claudian's own marks, an underline on the current tab, an arc around a working tab and corner marks."
       ),
       toggle(
         'openNoteOnTabSwitch',
@@ -425,7 +409,7 @@ class ClaudianMinimalSettingTab extends PluginSettingTab {
         items: [
           {
             name: 'Accent color',
-            desc: 'Used for buttons, highlights, active toggles and the current tab.',
+            desc: "Used for buttons, highlights and the current tab's underline.",
             control: { type: 'dropdown', key: 'accentMode', options: { theme: 'Theme accent', custom: 'Custom color' } },
           },
           {
@@ -539,7 +523,6 @@ module.exports = class ClaudianMinimalPlugin extends obsidian.Plugin {
   async onload() {
     const saved = (await this.loadData()) || {};
     this.settings = Object.assign({}, DEFAULTS, sanitize(saved.settings));
-    this.autoExpanded = new Set(Array.isArray(saved.autoExpandedTabs) ? saved.autoExpandedTabs : []);
     this.labelOwners = saved.labelOwners && typeof saved.labelOwners === 'object' ? saved.labelOwners : {};
     this.hookedManagers = new Set();
     this.switchManagers = new Set(); // tab managers whose switchToTab is wrapped
@@ -826,13 +809,11 @@ module.exports = class ClaudianMinimalPlugin extends obsidian.Plugin {
     if (!badge || !badge.parentElement) return;
     const view = this.views().find((v) => v.containerEl && v.containerEl.contains(badge));
     if (!view) return;
-    if (this.ordersTabs(view)) this.dropMoveItems(menu);
     const tm = view.tabManager;
     if (typeof tm.getTabBarItems !== 'function' || typeof tm.closeTab !== 'function') return;
-    // The tab bar has one badge per item, in the same order.
-    const badges = [...badge.parentElement.querySelectorAll('.claudian-tab-badge')];
     const items = tm.getTabBarItems();
-    const item = Array.isArray(items) ? items[badges.indexOf(badge)] : null;
+    const id = this.badgeTabId(view, badge, items);
+    const item = Array.isArray(items) ? items.find((i) => i.id === id) : null;
     if (!item || items.length < 2) return;
     menu.addItem((i) =>
       i
@@ -840,6 +821,22 @@ module.exports = class ClaudianMinimalPlugin extends obsidian.Plugin {
         .setIcon('x-square')
         .onClick(() => this.closeOtherTabs(view, item.id))
     );
+  }
+
+  // The tab a badge stands for. Claudian 2.3.62+ keys its badges by tab id
+  // (badgeEls), and a group's name is a badge too, which stands for no tab.
+  // Older Claudian has one badge per tab, in the items' order.
+  badgeTabId(view, badge, items) {
+    if (badge.classList.contains('claudian-tab-group')) return null;
+    const els = view.tabBar && view.tabBar.badgeEls;
+    if (els instanceof Map) {
+      for (const [key, el] of els) if (el === badge) return key;
+      return null;
+    }
+    if (!Array.isArray(items) || items.some((i) => i.group)) return null;
+    const badges = [...badge.parentElement.querySelectorAll('.claudian-tab-badge')];
+    const item = items[badges.indexOf(badge)];
+    return item ? item.id : null;
   }
 
   // ── Tab order ──────────────────────────────────────────────────
@@ -858,10 +855,13 @@ module.exports = class ClaudianMinimalPlugin extends obsidian.Plugin {
     });
   }
 
-  // Drags start on a pointerdown on a badge. A capture listener on the view
-  // stops it from reaching the badge while the plugin orders, so the badge
-  // doesn't lift; clicks, middle clicks and the menu are separate events.
-  // onTabMove is wrapped too, for any other path to Claudian's move.
+  // Drags start on a pointerdown on a badge (a group's name included). A
+  // capture listener on the view stops it from reaching the badge while the
+  // plugin orders, so the badge doesn't lift; clicks, middle clicks and the
+  // menu are separate events. onTabMove is wrapped too, for any other path
+  // to Claudian's move. A move that puts a tab into a group or takes it out
+  // (2.3.62+: "Move to group", "Leave group") still goes through; the
+  // plugin keeps each group's tabs together (keepGroupsTogether).
   guardTabMoves(view) {
     const bar = view.tabBar;
     const cbs = bar && bar.callbacks;
@@ -869,7 +869,7 @@ module.exports = class ClaudianMinimalPlugin extends obsidian.Plugin {
       const original = cbs.onTabMove;
       this.moveBars.set(bar, original);
       cbs.onTabMove = (...args) => {
-        if (this.ordersTabs(view)) return;
+        if (this.ordersTabs(view) && !this.changesGroup(view, args[0], args[2])) return;
         return original.apply(cbs, args);
       };
     }
@@ -888,6 +888,19 @@ module.exports = class ClaudianMinimalPlugin extends obsidian.Plugin {
     }
   }
 
+  // True when moving the tab into `group` (null: out of any) changes which
+  // group it's in. Older Claudian passes no group: never.
+  changesGroup(view, tabId, group) {
+    if (group === undefined) return false;
+    const tm = view.tabManager;
+    const items = typeof tm.getTabBarItems === 'function' ? tm.getTabBarItems() : null;
+    const item = Array.isArray(items) ? items.find((i) => i.id === tabId) : null;
+    if (!item) return false;
+    const from = (item.group && item.group.id) || null;
+    const to = (group && group.id) || null;
+    return from !== to;
+  }
+
   unhookTabMoves() {
     for (const [bar, original] of this.moveBars) {
       try {
@@ -897,17 +910,6 @@ module.exports = class ClaudianMinimalPlugin extends obsidian.Plugin {
       }
     }
     this.moveBars.clear();
-  }
-
-  // Claudian's "Move left" and "Move right", found by their icons (the
-  // titles are translated).
-  dropMoveItems(menu) {
-    if (!Array.isArray(menu.items)) return;
-    const isMove = (i) => !!(i && i.iconEl && i.iconEl.querySelector('.lucide-arrow-left, .lucide-arrow-right'));
-    for (const i of menu.items.filter(isMove)) {
-      menu.items.splice(menu.items.indexOf(i), 1);
-      if (i.dom && typeof i.dom.remove === 'function') i.dom.remove();
-    }
   }
 
   // Tabs that are working stay open. Tabs with replies you haven't read
@@ -1720,24 +1722,17 @@ module.exports = class ClaudianMinimalPlugin extends obsidian.Plugin {
   }
 
   // Runs inside Claudian's updateTabBar(), right before the tab bar renders.
+  // The name shows where Claudian shows a tab's title: on new tabs when its
+  // "Show tab titles by default" setting is on (2.3.43+), or after "Show
+  // title" in the tab menu. A tab set to "Show number" keeps its number.
   decorate(view, items) {
     if (!Array.isArray(items)) return items;
-    const tabBar = view.tabBar;
-    const expanded = tabBar && tabBar.expandedTitleTabIds instanceof Set ? tabBar.expandedTitleTabIds : null;
     const idents = new Map(this.identities(view).map((i) => [i.id, i]));
     const pathOf = (item) => this.linkedPath(view, idents.get(item.id) || { id: item.id });
-    let expandedNew = false;
     let out = items.map((item) => {
       if (!this.settings.tabNames) return item;
       const name = this.noteName(pathOf(item));
       if (!name) return item;
-      // Show the name instead of the number, once per tab. If you switch
-      // a tab back to "Show number", that sticks.
-      if (expanded && !this.autoExpanded.has(item.id)) {
-        this.autoExpanded.add(item.id);
-        expanded.add(item.id);
-        expandedNew = true;
-      }
       return { ...item, title: name };
     });
     // Tabs follow the order of their notes in Obsidian. Tabs whose note
@@ -1768,17 +1763,30 @@ module.exports = class ClaudianMinimalPlugin extends obsidian.Plugin {
         out = [...folders.map((f) => f.item), ...rest];
       }
     }
-    if (expandedNew) {
-      this.saveSoon();
-      window.setTimeout(() => {
-        try {
-          if (tabBar.callbacks && typeof tabBar.callbacks.onDisplayStateChanged === 'function') {
-            tabBar.callbacks.onDisplayStateChanged();
-          }
-        } catch (e) {
-          this.warn('persist', e);
-        }
-      }, 0);
+    return this.keepGroupsTogether(out);
+  }
+
+  // Claudian 2.3.62+ draws a group's name once, ahead of its tabs, and
+  // expects the tabs to sit together. After the ordering above, each group's
+  // tabs are gathered where its first tab landed, in their new order.
+  keepGroupsTogether(items) {
+    const groupOf = (item) => (item && item.group && item.group.id) || null;
+    const members = new Map();
+    for (const item of items) {
+      const id = groupOf(item);
+      if (!id) continue;
+      if (!members.has(id)) members.set(id, []);
+      members.get(id).push(item);
+    }
+    if (members.size === 0) return items;
+    const out = [];
+    for (const item of items) {
+      const id = groupOf(item);
+      if (!id) out.push(item);
+      else if (members.has(id)) {
+        out.push(...members.get(id));
+        members.delete(id);
+      }
     }
     return out;
   }
@@ -1865,12 +1873,6 @@ module.exports = class ClaudianMinimalPlugin extends obsidian.Plugin {
 
   prune(tabIds) {
     let dirty = false;
-    for (const id of [...this.autoExpanded]) {
-      if (!tabIds.has(id)) {
-        this.autoExpanded.delete(id);
-        dirty = true;
-      }
-    }
     for (const id of Object.keys(this.labelOwners)) {
       if (!tabIds.has(id)) {
         delete this.labelOwners[id];
@@ -1989,7 +1991,6 @@ module.exports = class ClaudianMinimalPlugin extends obsidian.Plugin {
   persist() {
     return this.saveData({
       settings: this.settings,
-      autoExpandedTabs: [...this.autoExpanded],
       labelOwners: this.labelOwners,
     });
   }

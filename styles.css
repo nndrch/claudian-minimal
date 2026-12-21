@@ -63,20 +63,12 @@ body .claudian-container {
 }
 
 /* ── Text size ──
-   Settings: Chat text size (14px) and Code text size (13px).
-   The body text inherits the container's base size.
+   Setting: Code text size (13px). The chat's own size is Claudian's
+   Chat font size setting (2.3.43+), which replaced the plugin's.
    Every size here is multiplied by --claudian-font-scale, which
-   Claudian's own Chat font size setting sets on <body> (v2.3.43),
-   so that setting scales these too. Older Claudian: unset, 1.  */
-body .claudian-container {
-  font-size: calc(var(--cm-chat-font-size, 14px) * var(--claudian-font-scale, 1));
-}
+   that setting sets on <body>. Older Claudian: unset, 1.
 
-body .claudian-message-content {
-  font-size: calc(var(--cm-chat-font-size, 14px) * var(--claudian-font-scale, 1));
-}
-
-/* Inline code and code blocks. A px size, so code inside a block
+   Inline code and code blocks. A px size, so code inside a block
    isn't shrunk twice (the old 0.92em applied to both <pre> and
    its <code>).                                                 */
 body .claudian-message-content code,
@@ -127,17 +119,6 @@ body:where(.cm-wrap-code) .claudian-message-content pre,
 body:where(.cm-wrap-code) .claudian-message-content pre > code {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-/* ── Toggle switches (YOLO and the others) more visible ──
-   When active: solid track in the accent + white knob =
-   clear contrast in light and dark themes.                    */
-body .claudian-toggle-switch.active {
-  background: var(--cm-accent, var(--interactive-accent));
-}
-
-body .claudian-toggle-switch.active::after {
-  background: #ffffff;
 }
 
 /* ===========================================================
@@ -416,52 +397,87 @@ body .claudian-ask-review-q-text {
   overflow-wrap: anywhere;
 }
 
-/* ── Tabs: more visible states ──
-   Claudian only tells the states apart by the border color (2px).
+/* ── Tabs: Claudian's state marks ──
+   Setting: Minimal tab style off. Since 2.3.62 Claudian shows tab
+   states itself: an underline on the current tab, a gray arc
+   circling a working tab, and corner marks on tabs that need you,
+   are done or failed. The plugin keeps that look, with two changes:
+   the underline takes the accent setting, and the current tab has
+   no border, since the underline already marks it (hovered or
+   focused too, where a theme may darken it). Before 2.3.62
+   Claudian's own borders show the states.                        */
+body .claudian-tab-badges > button.claudian-tab-badge-active::after {
+  background: var(--cm-accent, var(--interactive-accent));
+}
+
+body .claudian-tab-badges > button.claudian-tab-badge.claudian-tab-badge-active,
+body .claudian-tab-badges > button.claudian-tab-badge.claudian-tab-badge-active:is(:hover, :focus, :active) {
+  border-color: transparent;
+}
+
+/* ── Tabs: Minimal tab style ──
+   Setting: Minimal tab style (on by default), cm-classic-tabs on
+   <body>. Replaces Claudian's marks with the plugin's own:
    - Current tab: soft fill in the accent (18%), accent border
-     and bold text in a darkened accent (~6:1 contrast).
-   - Other tabs with a state: a colored dot before the name, and
-     normal text color instead of muted. Running = dark, needs you
-     = orange, done = green, error = red. Idle tabs stay as they are.
-   - The dot pulses on running tabs and tabs that need you (off when
-     the system asks for reduced motion).
+     and bold text in a darkened accent (~6:1 contrast). No
+     underline.
+   - Tabs with a state: a colored dot before the name. Running =
+     dark, needs you = orange, done = green, error = red. The
+     current tab gets the dot too, since 2.3.62 lets it carry a
+     state. Other tabs with a state get normal text instead of
+     muted. Idle tabs stay as they are.
+   - The dot pulses on running tabs and tabs that need you (off
+     when the system asks for reduced motion).
    - Number-mode tabs (24px) widen to fit the dot.
-   The .claudian-tab-badges prefix beats Claudian's
-   body.theme-light …-streaming { border-color: #000 }.           */
-body .claudian-tab-badges > button.claudian-tab-badge.claudian-tab-badge-active {
+   Claudian draws its arc and corner marks with ::before and its
+   underline with ::after. The dot takes over ::before, undoing
+   the position, mask and animation Claudian gives it, and the
+   underline is removed. Before 2.3.62 there's nothing to undo.  */
+body:where(.cm-classic-tabs) .claudian-tab-badges > button.claudian-tab-badge.claudian-tab-badge-active,
+body:where(.cm-classic-tabs) .claudian-tab-badges > button.claudian-tab-badge.claudian-tab-badge-active:is(:hover, :focus, :active) {
   background: color-mix(in srgb, var(--cm-accent, var(--interactive-accent)) 18%, var(--background-primary));
   border-color: var(--cm-accent, var(--interactive-accent));
   color: color-mix(in srgb, var(--cm-accent, var(--interactive-accent)) 55%, var(--text-normal));
   font-weight: 600;
 }
 
-body .claudian-tab-badges > button.claudian-tab-badge.claudian-tab-badge-active:is(:hover, :active) {
+body:where(.cm-classic-tabs) .claudian-tab-badges > button.claudian-tab-badge.claudian-tab-badge-active:is(:hover, :active) {
   background: color-mix(in srgb, var(--cm-accent, var(--interactive-accent)) 28%, var(--background-primary));
-  border-color: var(--cm-accent, var(--interactive-accent));
-  color: color-mix(in srgb, var(--cm-accent, var(--interactive-accent)) 55%, var(--text-normal));
 }
 
-body .claudian-tab-badges > .claudian-tab-badge-streaming { --cm-tab-dot: var(--text-normal); }
-body .claudian-tab-badges > .claudian-tab-badge-action-required { --cm-tab-dot: var(--color-orange); }
-body .claudian-tab-badges > .claudian-tab-badge-review { --cm-tab-dot: var(--color-green); }
-body .claudian-tab-badges > .claudian-tab-badge-review-error { --cm-tab-dot: var(--text-error); }
+body:where(.cm-classic-tabs) .claudian-tab-badges > button.claudian-tab-badge.claudian-tab-badge-active::after {
+  content: none;
+}
 
-body .claudian-tab-badges > button.claudian-tab-badge:is(.claudian-tab-badge-streaming, .claudian-tab-badge-action-required, .claudian-tab-badge-review, .claudian-tab-badge-review-error) {
+body:where(.cm-classic-tabs) .claudian-tab-badges > .claudian-tab-badge-streaming { --cm-tab-dot: var(--text-normal); }
+body:where(.cm-classic-tabs) .claudian-tab-badges > .claudian-tab-badge-action-required { --cm-tab-dot: var(--color-orange); }
+body:where(.cm-classic-tabs) .claudian-tab-badges > .claudian-tab-badge-review { --cm-tab-dot: var(--color-green); }
+body:where(.cm-classic-tabs) .claudian-tab-badges > .claudian-tab-badge-review-error { --cm-tab-dot: var(--text-error); }
+
+body:where(.cm-classic-tabs) .claudian-tab-badges > button.claudian-tab-badge:is(.claudian-tab-badge-streaming, .claudian-tab-badge-action-required, .claudian-tab-badge-review, .claudian-tab-badge-review-error) {
   gap: 6px;
+}
+
+body:where(.cm-classic-tabs) .claudian-tab-badges > button.claudian-tab-badge:is(.claudian-tab-badge-streaming, .claudian-tab-badge-action-required, .claudian-tab-badge-review, .claudian-tab-badge-review-error):not(.claudian-tab-badge-active) {
   border-color: var(--background-modifier-border);
   color: var(--text-normal);
 }
 
-body .claudian-tab-badges > button.claudian-tab-badge:is(.claudian-tab-badge-streaming, .claudian-tab-badge-action-required, .claudian-tab-badge-review, .claudian-tab-badge-review-error)::before {
+body:where(.cm-classic-tabs) .claudian-tab-badges > button.claudian-tab-badge:is(.claudian-tab-badge-streaming, .claudian-tab-badge-action-required, .claudian-tab-badge-review, .claudian-tab-badge-review-error)::before {
   content: "";
+  position: static;
+  inset: auto;
   flex: none;
   width: 7px;
   height: 7px;
+  padding: 0;
   border-radius: 50%;
   background: var(--cm-tab-dot);
+  mask: none;
+  animation: none;
 }
 
-body .claudian-tab-badges > button.claudian-tab-badge:is(.claudian-tab-badge-streaming, .claudian-tab-badge-action-required, .claudian-tab-badge-review, .claudian-tab-badge-review-error):not(.claudian-tab-badge-expanded) {
+body:where(.cm-classic-tabs) .claudian-tab-badges > button.claudian-tab-badge:is(.claudian-tab-badge-streaming, .claudian-tab-badge-action-required, .claudian-tab-badge-review, .claudian-tab-badge-review-error):not(.claudian-tab-badge-expanded) {
   flex: 0 0 auto;
   width: auto;
   padding: 0 6px;
@@ -471,22 +487,22 @@ body .claudian-tab-badges > button.claudian-tab-badge:is(.claudian-tab-badge-str
   50% { opacity: 0.25; }
 }
 
-body .claudian-tab-badges > button.claudian-tab-badge:is(.claudian-tab-badge-streaming, .claudian-tab-badge-action-required)::before {
+/* Same specificity as the dot rule above and later, so it wins;
+   the reduced-motion rule below repeats it to win back.          */
+body:where(.cm-classic-tabs) .claudian-tab-badges > button.claudian-tab-badge:is(.claudian-tab-badge-streaming, .claudian-tab-badge-action-required)::before {
   animation: cm-tab-dot-pulse 1.6s ease-in-out infinite;
 }
 
-/* Same selector as the animation rule above, so this one wins
-   (a shorter selector would lose to it on specificity).          */
 @media (prefers-reduced-motion: reduce) {
-  body .claudian-tab-badges > button.claudian-tab-badge:is(.claudian-tab-badge-streaming, .claudian-tab-badge-action-required)::before {
+  body:where(.cm-classic-tabs) .claudian-tab-badges > button.claudian-tab-badge:is(.claudian-tab-badge-streaming, .claudian-tab-badge-action-required)::before {
     animation: none;
   }
 }
 
 /* ===========================================================
    Height limits
-   Settings: Tool code and output, File edit diffs, Thinking,
-   Subagent result and Images in tool results. Taller content
+   Settings: Tool code and output, File edit diffs, Thinking
+   and Images in tool results. Taller content
    scrolls inside its box; "none" (setting 0) removes the limit.
    The fallbacks are Claudian's own values.
    =========================================================== */
@@ -501,10 +517,6 @@ body .claudian-write-edit-diff {
 
 body .claudian-thinking-content {
   max-height: var(--cm-max-thinking, 400px);
-}
-
-body .claudian-subagent-result-output {
-  max-height: var(--cm-max-subagent-result, 220px);
 }
 
 body .claudian-tool-result-image {

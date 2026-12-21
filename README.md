@@ -11,11 +11,11 @@ Claudian - Minimal is an independent companion plugin, not made by or affiliated
 - **Wide content stays inside the chat:** long words, links and code blocks never add a horizontal scrollbar to the panel.
 - **Task notifications stay open,** with their text rendered as Markdown, even inside a collapsed "Worked for…" group.
 - **Ask-user prompts wrap:** long questions and options are no longer cut off.
-- **Clearer tabs:** the current tab is highlighted, and tabs that are running, need you, are done or failed get a colored dot.
 - **Accent everywhere:** Claudian's orange follows your theme's accent, or a color you pick, and active toggles like YOLO mode use it too.
-- **Tabs named after the linked note,** instead of a number.
+- **Clearer tabs:** the current tab is filled in the accent, and tabs that are running, need you, are done or failed get a colored dot. A toggle switches to Claudian's own marks (2.3.62+: underline, arc and corner marks), with the underline in the accent.
+- **Tabs named after the linked note,** instead of the conversation title.
 - **Open in Claudian:** right-click a folder or a file and choose *Open in Claudian* to chat with it as the linked content, whether or not tabs follow your notes.
-- **Blocks open by default** in the newest reply: tool calls, thinking, "Worked for…" groups and subagent sections. They close again when a newer reply starts, so older replies stay compact.
+- **Blocks open by default** in the newest reply: tool calls, thinking and "Worked for…" groups. They close again when a newer reply starts, so older replies stay compact.
 - **Navigation buttons can go:** a setting hides the floating buttons on the chat's right edge (scroll to top, previous message, outline, next message, scroll to bottom), which Claudian can't turn off.
 
 ## Settings
@@ -23,6 +23,7 @@ Claudian - Minimal is an independent companion plugin, not made by or affiliated
 | Setting | Default |
 |---|---|
 | Name tabs after the linked note | On |
+| Minimal tab style | On |
 | Open the linked note when switching tabs | Off |
 | Open a Claudian tab when opening a note | Off |
 | Open in Claudian from the file menu | On |
@@ -32,11 +33,9 @@ Claudian - Minimal is an independent companion plugin, not made by or affiliated
 | Tool calls | On |
 | Thinking | On |
 | "Worked for…" groups | On |
-| Subagent sections | On |
 | **Appearance** | |
 | Accent color | Theme accent, or a custom color |
 | Chat font | Interface font, note font or monospace |
-| Chat text size | 14 px |
 | Code text size | 13 px |
 | Thinking and timing text size | 12 px |
 | Line height | 1.5 |
@@ -48,10 +47,9 @@ Claudian - Minimal is an independent companion plugin, not made by or affiliated
 | Tool code and output | 300 px |
 | File edit diffs | 300 px |
 | Thinking | 400 px |
-| Subagent result | 220 px |
 | Images in tool results | 320 px |
 
-You type the sizes and limits in a box. From Claudian 2.3.43, Claudian's own *Chat font size* setting scales the three text sizes too. Taller content scrolls inside its box, and a height limit of 0 removes it. The two backgrounds are a share of the text color, so they adapt to light and dark themes. Every value has a button that restores the plugin's default. All the settings show up in Obsidian's settings search.
+You type the sizes and limits in a box. The chat's text size is Claudian's own *Chat font size* setting (Claudian 2.3.43+), which also scales the two text sizes here. Taller content scrolls inside its box, and a height limit of 0 removes it. The two backgrounds are a share of the text color, so they adapt to light and dark themes. Every value has a button that restores the plugin's default. All the settings show up in Obsidian's settings search.
 
 ## Compatibility
 
@@ -75,10 +73,10 @@ To install it manually, download `main.js`, `manifest.json` and `styles.css` fro
 - **Scrollable tables:** the plugin wraps each chat table in a `div.claudian-table-scroll`, which becomes the scroll container. The table keeps a real table layout, so prose columns wrap while short columns keep their width.
 - **Task notifications:** Claudian renders a notification's text when its header is first clicked. The plugin clicks each new header once, without bubbling.
 - **Open by default:** Claudian builds a block's content on its first click too, so the plugin clicks each closed header once, only in the newest reply of each chat. A block you close yourself stays closed, and blocks the plugin opened close again when a newer reply starts.
-- **Tab names:** the plugin wraps the method Claudian uses to build the tab bar, and replaces each tab's title with the name of its linked note.
+- **Tab names:** the plugin wraps the method Claudian uses to build the tab bar, and replaces each tab's title with the name of its linked note. The name shows wherever Claudian shows a tab's title, so turn on Claudian's *Show tab titles by default* (on by default since 2.3.43).
 - **Open the note on tab switch:** the plugin wraps the tab manager's `switchToTab`. After you switch tabs in the chat, it shows the tab's linked note: a leaf that already shows it is brought forward, otherwise it opens in the most recent main-area leaf. Focus stays in the chat. It only reacts to switches you make with the Claudian view active.
 - **Tabs follow the notes:** when you open a note or canvas, the plugin switches to the Claudian tab linked to it. With no such tab, and once the note has stayed active for 1.5 seconds, it creates a tab: with the latest conversation linked to the note if there is one, otherwise a new empty one. Notes that are already open get their tabs too, once Claudian's tabs have settled after startup. Closing a note closes its tab. A tab that is working is never cut off: it closes once its reply ends, unless you reopen the note first. Closing the last tab leaves a fresh empty one. With more than one tab, empty tabs close by themselves: tabs with no conversation and nothing typed, other than the one you're on and the tabs of notes that are open. The conversation stays in the history. Closing a Claudian tab closes the Obsidian tabs showing its note, except pinned ones, and not while another Claudian tab still uses the note. The tab bar stays visible with a single tab, so its name shows, as in Obsidian. The tabs are listed in the order of their notes in Obsidian; tabs whose note isn't open come after, in Claudian's order. This only changes the tab bar: Claudian's own order, used for example by tab numbers, stays as it is. While this setting is on, an empty tab keeps the note it was linked to instead of following whichever note is active. Together with the setting above, tabs and notes mirror each other.
-- **Open in Claudian:** Claudian can link a chat to a folder only from its welcome screen, and its own *Add to Claudian* menu item covers files only, pasting a mention instead of linking. The plugin adds *Open in Claudian* to the right-click menu of every file and folder (not the vault root), right before the Terminal plugin's items. It switches to the Claudian tab linked to it; with none, it reopens its latest conversation in a new tab, or opens a new empty tab linked to it, then brings the chat forward with the cursor in the input. A file also opens in the editor (a tab that already shows it is brought forward), so it works the same whether or not *Open a Claudian tab when opening a note* is on. The empty tab is linked explicitly, so it keeps its file or folder instead of following the active note. An empty folder tab doesn't close by itself like other empty tabs. Folder tabs come first in the tab bar, A to Z by name, before the note tabs (display only, like the note order). While the plugin orders the tabs (notes following Obsidian, or folder tabs open), dragging tabs and Claudian's *Move left* / *Move right* (Claudian 2.3.42 and later) are turned off, since the plugin's order would undo them. With *Open the linked note when switching tabs* on, switching to a folder's tab expands and highlights the folder in the file explorer, with a flash in a shade of the accent instead of Obsidian's highlight color, and the focus comes back to the chat. Opening a note still switches to that note's tab, as before.
+- **Open in Claudian:** Claudian can link a chat to a folder only from its welcome screen, and its own *Add to Claudian* menu item covers files only, pasting a mention instead of linking. The plugin adds *Open in Claudian* to the right-click menu of every file and folder (not the vault root), right before the Terminal plugin's items. It switches to the Claudian tab linked to it; with none, it reopens its latest conversation in a new tab, or opens a new empty tab linked to it, then brings the chat forward with the cursor in the input. A file also opens in the editor (a tab that already shows it is brought forward), so it works the same whether or not *Open a Claudian tab when opening a note* is on. The empty tab is linked explicitly, so it keeps its file or folder instead of following the active note. An empty folder tab doesn't close by itself like other empty tabs. Folder tabs come first in the tab bar, A to Z by name, before the note tabs (display only, like the note order). While the plugin orders the tabs (notes following Obsidian, or folder tabs open), dragging tabs and groups is turned off, since the plugin's order would undo it. Tab groups (Claudian 2.3.62+) still work: *New group*, *Move to group* and *Leave group* go through, and each group's tabs stay together where its first tab lands. With *Open the linked note when switching tabs* on, switching to a folder's tab expands and highlights the folder in the file explorer, with a flash in a shade of the accent instead of Obsidian's highlight color, and the focus comes back to the chat. Opening a note still switches to that note's tab, as before.
 - **Close other tabs:** right-click a Claudian tab and choose *Close other tabs*. The plugin adds the item to Claudian's tab menu. Tabs that are working stay open, and if any of the others has a reply you haven't read, it asks before closing. The conversations stay in Claudian's history.
 - **Compact from the context gauge:** click the context usage gauge under the input to compact the conversation. After you confirm, the plugin sends `/compact` in that tab, as if you had typed it, and puts back anything you had typed. It does nothing while a reply is running. While the compact runs, the gauge shows as disabled. Claude reports no usage after a compact, so the gauge then stays disabled and empty until the reply to your next message reports it.
 - **Settings:** built with Obsidian's declarative settings API, so Obsidian renders them and indexes them for its settings search. The number boxes and sliders render their own rows, to keep their restore-default buttons.
